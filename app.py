@@ -51,8 +51,9 @@ def ask(question):
 
 
 # execute model
-while True:
-    q = input("You: ")
-    if q == "exit":
-        break
-    print("AskDesk:", ask(q))
+if __name__ == "__main__":
+    while True:
+        q = input("You: ")
+        if q == "exit":
+            break
+        print("AskDesk:", ask(q))

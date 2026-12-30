@@ -22,7 +22,7 @@ This is a personal project, at prototype stage.
 | Documents | 3 small files, loaded by hand | Automatic updates when files change |
 | Database | Postgres in local Docker | Managed database with backups and indexes |
 | Access | Only public files are searched | Company login with roles |
-| Quality | Manual testing | Automated evaluation on every change |
+| Quality | 10-question test, run by hand | Automated evaluation on every change |
 | Reliability | Backup models | Rate limits, retries and alerts |
 | Cost | Free tier | Caching and model routing |
 | App | Terminal chat | API and web app in containers |
@@ -67,7 +67,7 @@ python app.py
 - [x] LLM API with backup models
 - [x] System prompt
 - [x] RAG with pgvector
-- [ ] Evaluation test set
+- [x] Evaluation test set (10/10, run: python eval.py)
 - [ ] Agent tools (LangGraph and MCP)
 - [ ] Login and role-based access
 - [ ] Guardrails and injection classifier

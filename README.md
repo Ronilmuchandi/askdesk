@@ -26,6 +26,7 @@ This is a personal project, at prototype stage.
 | Reliability | Backup models | Rate limits, retries and alerts |
 | Cost | Free tier | Caching and model routing |
 | Actions | Saved in a local table | Real HR and ticket systems |
+| Actions | Saved in a local table | Real HR and ticket systems |
 | App | Terminal chat | API and web app in containers |
 
 ## How it works
@@ -39,6 +40,7 @@ flowchart LR
 ```
 
 ## Features
+- Applies leave and raises IT tickets (mock), after you confirm
 - Applies leave and raises IT tickets (mock), after you confirm
 - Answers from company documents and names the source file
 - Restricted files are filtered out before the model sees them

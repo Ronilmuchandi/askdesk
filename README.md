@@ -5,6 +5,28 @@ Built for a made-up company, Nova Corp. All data is fake.
 
 **Status: in progress.** RAG chat works today. Agent actions are next.
 
+## About this project
+Employees waste time searching policy files, and a plain chatbot makes up answers.
+AskDesk answers from company documents and keeps restricted files away from the model.
+This is a personal project, at prototype stage.
+
+## What I'm practicing
+- Grounding an AI model in real documents (RAG)
+- Controlling who can see what data
+- Handling model failures with backups
+- Next: agents, evaluation, safety and deployment
+
+## Prototype vs production
+| Area | Prototype today | To scale in production |
+|---|---|---|
+| Documents | 3 small files, loaded by hand | Automatic updates when files change |
+| Database | Postgres in local Docker | Managed database with backups and indexes |
+| Access | Only public files are searched | Company login with roles |
+| Quality | Manual testing | Automated evaluation on every change |
+| Reliability | Backup models | Rate limits, retries and alerts |
+| Cost | Free tier | Caching and model routing |
+| App | Terminal chat | API and web app in containers |
+
 ## How it works
 
 ```mermaid

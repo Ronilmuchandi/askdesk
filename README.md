@@ -3,7 +3,7 @@
 A workplace assistant that answers HR and IT questions from company documents.
 Built for a made-up company, Nova Corp. All data is fake.
 
-**Status: in progress.** RAG chat works today. Agent actions are next.
+**Status: in progress.** RAG chat and agent actions work today. Login and roles are next.
 
 ## About this project
 Employees waste time searching policy files, and a plain chatbot makes up answers.
@@ -14,7 +14,7 @@ This is a personal project, at prototype stage.
 - Grounding an AI model in real documents (RAG)
 - Controlling who can see what data
 - Handling model failures with backups
-- Next: agents, evaluation, safety and deployment
+- Next: MCP, login, safety and deployment
 
 ## Prototype vs production
 | Area | Prototype today | To scale in production |
@@ -25,6 +25,7 @@ This is a personal project, at prototype stage.
 | Quality | 10-question test, run by hand | Automated evaluation on every change |
 | Reliability | Backup models | Rate limits, retries and alerts |
 | Cost | Free tier | Caching and model routing |
+| Actions | Saved in a local table | Real HR and ticket systems |
 | App | Terminal chat | API and web app in containers |
 
 ## How it works
@@ -38,13 +39,14 @@ flowchart LR
 ```
 
 ## Features
+- Applies leave and raises IT tickets (mock), after you confirm
 - Answers from company documents and names the source file
 - Restricted files are filtered out before the model sees them
 - Remembers the chat during a session
 - Switches to a backup model if one fails
 
 ## Tech
-Python, Gemini API, PostgreSQL with pgvector, Docker
+Python, LangGraph, Gemini API, PostgreSQL with pgvector, Docker
 
 ## Run it
 Needs Python 3.11, Docker and a Gemini API key.
@@ -60,7 +62,7 @@ docker run -d --name askdesk-db -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=askd
 sleep 10
 docker exec askdesk-db psql -U postgres -d askdesk -c "CREATE EXTENSION IF NOT EXISTS vector;"
 python ingest.py
-python app.py
+python agent.py
 ```
 
 ## Roadmap
@@ -68,7 +70,8 @@ python app.py
 - [x] System prompt
 - [x] RAG with pgvector
 - [x] Evaluation test set (10/10, run: python eval.py)
-- [ ] Agent tools (LangGraph and MCP)
+- [x] Agent actions with LangGraph
+- [ ] Tools through MCP
 - [ ] Login and role-based access
 - [ ] Guardrails and injection classifier
 - [ ] Caching and model routing

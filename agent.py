@@ -1,0 +1,126 @@
+import json
+import os
+import uuid
+from datetime import date
+from typing import TypedDict
+
+import psycopg
+from google.genai import errors
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from app import MODELS, ask, client, history
+
+USER = "demo_user"  # real login comes later
+
+# action tables
+with psycopg.connect(os.environ["DB_URL"]) as db:
+    db.execute("""CREATE TABLE IF NOT EXISTS leave_requests (
+        id serial PRIMARY KEY, employee text, day date, UNIQUE (employee, day))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS tickets (
+        id serial PRIMARY KEY, employee text, issue text)""")
+
+
+class State(TypedDict, total=False):
+    question: str
+    action: str
+    day: str
+    issue: str
+    reply: str
+
+
+# pick what to do
+def decide(state):
+    prompt = f"""Today is {date.today():%A, %Y-%m-%d}.
+Return JSON with keys action, day, issue.
+action is "leave" only if the user asks to apply for or book a single day off,
+"ticket" only if the user reports an IT problem or asks for an IT ticket,
+otherwise "answer" (including questions about policy).
+day is YYYY-MM-DD for leave, or "" if no clear single day was given.
+issue is a short description for a ticket.
+Recent chat: {[h["parts"][0]["text"] for h in history[-4:]]}
+User: {state["question"]}"""
+    for model in MODELS:
+        try:
+            r = client.models.generate_content(
+                model=model, contents=prompt,
+                config={"response_mime_type": "application/json"})
+            data = json.loads(r.text)
+            if data.get("action") in ("answer", "leave", "ticket"):
+                return {"action": data["action"], "day": data.get("day") or "",
+                        "issue": data.get("issue") or state["question"]}
+        except (errors.APIError, json.JSONDecodeError) as e:
+            print(f"{model} failed, trying next one")
+    return {"action": "answer"}
+
+
+# answer from documents
+def answer(state):
+    return {"reply": ask(state["question"])}
+
+
+def remember(question, reply):
+    history.append({"role": "user", "parts": [{"text": question}]})
+    history.append({"role": "model", "parts": [{"text": reply}]})
+    return {"reply": reply}
+
+
+# apply leave (asks first)
+def leave(state):
+    try:
+        day = date.fromisoformat(state["day"])
+    except ValueError:
+        return remember(state["question"], "Which date do you want off?")
+    if day < date.today():
+        return remember(state["question"], "That date is in the past. Which date do you want?")
+    if interrupt(f"Apply leave for {day:%A, %b %d %Y}? (yes/no)") != "yes":
+        return remember(state["question"], "Okay, cancelled.")
+    with psycopg.connect(os.environ["DB_URL"]) as db:
+        row = db.execute(
+            "INSERT INTO leave_requests (employee, day) VALUES (%s, %s) "
+            "ON CONFLICT DO NOTHING RETURNING id", (USER, day)).fetchone()
+    reply = f"Leave request #{row[0]} saved." if row else "You already have leave on that day."
+    return remember(state["question"], reply)
+
+
+# raise IT ticket (asks first)
+def ticket(state):
+    if interrupt(f"Raise an IT ticket: '{state['issue']}'? (yes/no)") != "yes":
+        return remember(state["question"], "Okay, cancelled.")
+    with psycopg.connect(os.environ["DB_URL"]) as db:
+        row = db.execute(
+            "INSERT INTO tickets (employee, issue) VALUES (%s, %s) RETURNING id",
+            (USER, state["issue"])).fetchone()
+    return remember(state["question"], f"IT ticket #{row[0]} created.")
+
+
+# build the agent
+graph = StateGraph(State)
+graph.add_node("decide", decide)
+graph.add_node("answer", answer)
+graph.add_node("leave", leave)
+graph.add_node("ticket", ticket)
+graph.add_edge(START, "decide")
+graph.add_conditional_edges("decide", lambda s: s["action"], ["answer", "leave", "ticket"])
+for node in ("answer", "leave", "ticket"):
+    graph.add_edge(node, END)
+agent = graph.compile(checkpointer=InMemorySaver())
+
+
+def run(question):
+    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    result = agent.invoke({"question": question}, config)
+    if "__interrupt__" in result:
+        choice = input(f"AskDesk: {result['__interrupt__'][0].value} ").strip().lower()
+        result = agent.invoke(Command(resume="yes" if choice in ("y", "yes") else "no"), config)
+    return result["reply"]
+
+
+# execute agent
+if __name__ == "__main__":
+    while True:
+        q = input("You: ")
+        if q == "exit":
+            break
+        print("AskDesk:", run(q))

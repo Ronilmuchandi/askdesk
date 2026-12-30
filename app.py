@@ -1,6 +1,8 @@
+import os
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
+import psycopg
 
 # load key and rules
 load_dotenv()
@@ -8,20 +10,40 @@ client = genai.Client(http_options={"timeout": 30000})
 RULES = open("prompts/system.txt").read()
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
 
-# chat memory
 history = []
 
 
+# find matching policy lines (public only for now)
+def search(question):
+    result = client.models.embed_content(
+        model="gemini-embedding-2",
+        contents=f"task: search result | query: {question}",
+        config={"output_dimensionality": 768},
+    )
+    vector = str(result.embeddings[0].values)
+    with psycopg.connect(os.environ["DB_URL"]) as db:
+        rows = db.execute(
+            "SELECT source, content FROM chunks WHERE access = 'all' ORDER BY embedding <=> %s::vector LIMIT 3",
+            (vector,),
+        ).fetchall()
+    return "\n".join(f"[{source}] {content}" for source, content in rows)
+
+
 def ask(question):
-    message = {"role": "user", "parts": [{"text": question}]}
+    # include the last question so follow-ups make sense
+    previous = history[-2]["parts"][0]["text"] if history else ""
+    context = search(f"{previous} {question}")
+    prompt = {"role": "user", "parts": [{"text": f"CONTEXT:\n{context}\n\nQUESTION: {question}"}]}
+
     for model in MODELS:
         try:
             response = client.models.generate_content(
                 model=model,
-                contents=history + [message],
+                contents=history + [prompt],
                 config={"system_instruction": RULES},
             )
-            history.extend([message, {"role": "model", "parts": [{"text": response.text}]}])
+            history.append({"role": "user", "parts": [{"text": question}]})
+            history.append({"role": "model", "parts": [{"text": response.text}]})
             return response.text
         except errors.APIError as e:
             print(f"{model} failed ({e.code}), trying next one")

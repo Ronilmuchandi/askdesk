@@ -1,7 +1,7 @@
 # AskDesk: An Agentic AI Workflow Assistant
 
 A workplace assistant that answers HR and IT questions from company documents.
-Built for a made-up company, Nova Corp. All data is fake.
+Built for a made-up company, Nova Corp.
 
 **Status: in progress.** RAG chat, agent actions and role-based access work today.
 

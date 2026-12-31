@@ -25,7 +25,7 @@ def search(question):
     vector = str(result.embeddings[0].values)
     with psycopg.connect(os.environ["DB_URL"]) as db:
         rows = db.execute(
-            "SELECT source, content FROM chunks WHERE access = ANY(%s) ORDER BY embedding <=> %s::vector LIMIT 3",
+            "SELECT source, content FROM policies WHERE access = ANY(%s) AND removed_at IS NULL AND starts_on <= CURRENT_DATE ORDER BY embedding <=> %s::vector LIMIT 5",
             (ACCESS[session["role"]], vector),
         ).fetchall()
     return "\n".join(f"[{source}] {content}" for source, content in rows)

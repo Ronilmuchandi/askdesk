@@ -26,7 +26,7 @@ This is a personal project, at prototype stage.
 | Reliability | Backup models | Rate limits, retries and alerts |
 | Cost | Free tier | Caching and model routing |
 | Actions | Saved in a local table | Real HR and ticket systems |
-| App | Terminal chat | API and web app in containers |
+| App | Local web screen (Streamlit) | API and web app in containers |
 
 ## How it works
 
@@ -89,7 +89,7 @@ python ingest.py
 python auth.py   # create demo users
 python employees.py
 python train_guard.py   # trains the guard model
-python agent.py
+streamlit run web.py   # or python agent.py for terminal
 ```
 
 ## Roadmap
@@ -103,4 +103,5 @@ python agent.py
 - [x] Guardrails and injection classifier
 - [ ] Caching and model routing
 - [ ] Tracing and monitoring
-- [ ] API, web screen, CI/CD and cloud deployment
+- [x] Web screen (Streamlit)
+- [ ] API, CI/CD and cloud deployment

@@ -75,7 +75,7 @@ def fetch(user, role, person):
     if person == "team":
         where += " AND manager_username = %s"
         values.append(user)
-    else:
+    elif person != "all":
         name = user if person == "me" else person
         where += " AND (username = %s OR lower(name) = %s)"
         values += [name, name]

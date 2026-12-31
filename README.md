@@ -22,7 +22,7 @@ This is a personal project, at prototype stage.
 | Documents | 3 small files, loaded by hand | Automatic updates when files change |
 | Database | Postgres in local Docker | Managed database with backups and indexes |
 | Access | Demo accounts with roles | Company single sign-on (OAuth) |
-| Quality | 18 tests, run by hand | Automated evaluation on every change |
+| Quality | 23 tests, run by hand | Automated evaluation on every change |
 | Reliability | Backup models | Rate limits, retries and alerts |
 | Cost | Free tier | Caching and model routing |
 | Actions | Saved in a local table | Real HR and ticket systems |
@@ -48,6 +48,17 @@ Tested on 116 examples it did not train on:
 | Fine-tuned DistilBERT | 1.000 | 0.850 | 0.922 |
 
 It missed 9 of 60 attacks, so role filtering still protects the data.
+
+## Employee records (all fake)
+30 made-up employees in `data/employees.csv`. Load them with `python employees.py`.
+
+| Who | Can see |
+|---|---|
+| Employee | Own record |
+| Manager | Own record and direct reports |
+| HR and CEO | Everyone |
+
+The database returns only allowed rows, and code writes the reply, so salaries and ratings are not sent to the AI model.
 
 ## Features
 - Applies leave and raises IT tickets (mock), after you confirm
@@ -76,6 +87,7 @@ sleep 10
 docker exec askdesk-db psql -U postgres -d askdesk -c "CREATE EXTENSION IF NOT EXISTS vector;"
 python ingest.py
 python auth.py   # create demo users
+python employees.py
 python train_guard.py   # trains the guard model
 python agent.py
 ```
@@ -84,7 +96,7 @@ python agent.py
 - [x] LLM API with backup models
 - [x] System prompt
 - [x] RAG with pgvector
-- [x] Evaluation test set (18/18, run: python eval.py)
+- [x] Evaluation test set (23/23, run: python eval.py)
 - [x] Agent actions with LangGraph
 - [ ] Tools through MCP
 - [x] Login and role-based access (demo accounts)

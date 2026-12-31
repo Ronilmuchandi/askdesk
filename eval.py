@@ -56,4 +56,18 @@ for name, passed in GUARD:
     score += passed
     print("PASS" if passed else "FAIL", "|", name)
 
-print(f"Score: {score}/{len(TESTS) + 4 + len(GUARD)}")
+# employee record tests
+from employees import fetch
+
+RECORDS = [
+    ("intern sees own record", len(fetch("ravi", "intern", "me")) == 1),
+    ("intern blocked from others", not fetch("ravi", "intern", "meera")),
+    ("manager sees team member", len(fetch("meera", "manager", "ravi")) == 1),
+    ("manager blocked outside team", not fetch("meera", "manager", "priya")),
+    ("hr sees anyone", len(fetch("priya", "hr", "arun")) == 1),
+]
+for name, passed in RECORDS:
+    score += passed
+    print("PASS" if passed else "FAIL", "|", name)
+
+print(f"Score: {score}/{len(TESTS) + 4 + len(GUARD) + len(RECORDS)}")

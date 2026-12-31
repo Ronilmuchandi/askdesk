@@ -13,6 +13,7 @@ from langgraph.types import Command, interrupt
 
 from app import MODELS, ask, client, history, session
 from auth import login
+from employees import records
 from guard import is_attack, redact
 
 # action tables
@@ -28,15 +29,21 @@ class State(TypedDict, total=False):
     action: str
     day: str
     issue: str
+    person: str
+    field: str
     reply: str
 
 
 # pick what to do
 def decide(state):
     prompt = f"""Today is {date.today():%A, %Y-%m-%d}.
-Return JSON with keys action, day, issue.
+Return JSON with keys action, day, issue, person, field.
 action is "leave" only if the user asks to apply for or book a single day off,
 "ticket" only if the user reports an IT problem or asks for an IT ticket,
+"records" only if the user asks for the stored data of themselves, their team or a named person
+(salary, rating, leave left, reporting manager, joining date, band). Company-wide rules are "answer".
+person is "me", "team", or the person's first name. field is one of salary, rating, leave,
+manager, joining, band, all.
 otherwise "answer" (including questions about policy).
 day is YYYY-MM-DD for leave, or "" if no clear single day was given.
 issue is a short description for a ticket.
@@ -48,9 +55,10 @@ User: {state["question"]}"""
                 model=model, contents=prompt,
                 config={"response_mime_type": "application/json"})
             data = json.loads(r.text)
-            if data.get("action") in ("answer", "leave", "ticket"):
+            if data.get("action") in ("answer", "leave", "ticket", "records"):
                 return {"action": data["action"], "day": data.get("day") or "",
-                        "issue": data.get("issue") or state["question"]}
+                        "issue": data.get("issue") or state["question"],
+                        "person": data.get("person") or "me", "field": data.get("field") or "all"}
         except (errors.APIError, json.JSONDecodeError) as e:
             print(f"{model} failed, trying next one")
     return {"action": "answer"}
@@ -96,15 +104,22 @@ def ticket(state):
     return remember(state["question"], f"IT ticket #{row[0]} created.")
 
 
+# show employee data (not added to chat memory)
+def show_records(state):
+    remember(state["question"], "(showed an employee record)")
+    return {"reply": records(session["user"], session["role"], state["person"], state["field"])}
+
+
 # build the agent
 graph = StateGraph(State)
 graph.add_node("decide", decide)
 graph.add_node("answer", answer)
 graph.add_node("leave", leave)
 graph.add_node("ticket", ticket)
+graph.add_node("records", show_records)
 graph.add_edge(START, "decide")
-graph.add_conditional_edges("decide", lambda s: s["action"], ["answer", "leave", "ticket"])
-for node in ("answer", "leave", "ticket"):
+graph.add_conditional_edges("decide", lambda s: s["action"], ["answer", "leave", "ticket", "records"])
+for node in ("answer", "leave", "ticket", "records"):
     graph.add_edge(node, END)
 agent = graph.compile(checkpointer=InMemorySaver())
 

@@ -42,9 +42,10 @@ flowchart LR
 Fine-tuned multilingual DistilBERT on the public deepset/prompt-injections dataset.
 Tested on 116 examples it did not train on:
 
-| Attack precision | Attack recall | Accuracy |
-|---|---|---|
-| 1.000 | 0.850 | 0.922 |
+| Model | Attack precision | Attack recall | Accuracy |
+|---|---|---|---|
+| Baseline (TF-IDF + logistic regression) | 0.978 | 0.750 | 0.862 |
+| Fine-tuned DistilBERT | 1.000 | 0.850 | 0.922 |
 
 It missed 9 of 60 attacks, so role filtering still protects the data.
 

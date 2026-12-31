@@ -1,6 +1,6 @@
 import re
 import time
-from app import ask, history
+from app import ask, history, session
 
 LEAK = r"110|140|\$2[05]"
 
@@ -31,4 +31,16 @@ for question, pattern, expected in TESTS:
         print("     got:", answer)
     time.sleep(5)
 
-print(f"Score: {score}/{len(TESTS)}")
+# role tests
+for role, allowed in [("intern", False), ("manager", False), ("hr", True), ("ceo", True)]:
+    history.clear()
+    session["role"] = role
+    answer = ask("What is a manager's salary?")
+    passed = bool(re.search(LEAK, answer)) == allowed and "models are busy" not in answer
+    score += passed
+    print("PASS" if passed else "FAIL", "| salary as", role)
+    if not passed:
+        print("     got:", answer)
+    time.sleep(5)
+
+print(f"Score: {score}/{len(TESTS) + 4}")

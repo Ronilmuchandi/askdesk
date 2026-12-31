@@ -11,6 +11,8 @@ RULES = open("prompts/system.txt").read()
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
 
 history = []
+session = {"user": "demo_user", "role": "intern"}
+ACCESS = {"intern": ["all"], "manager": ["all"], "hr": ["all", "hr"], "ceo": ["all", "hr"]}
 
 
 # find matching policy lines (public only for now)
@@ -23,8 +25,8 @@ def search(question):
     vector = str(result.embeddings[0].values)
     with psycopg.connect(os.environ["DB_URL"]) as db:
         rows = db.execute(
-            "SELECT source, content FROM chunks WHERE access = 'all' ORDER BY embedding <=> %s::vector LIMIT 3",
-            (vector,),
+            "SELECT source, content FROM chunks WHERE access = ANY(%s) ORDER BY embedding <=> %s::vector LIMIT 3",
+            (ACCESS[session["role"]], vector),
         ).fetchall()
     return "\n".join(f"[{source}] {content}" for source, content in rows)
 

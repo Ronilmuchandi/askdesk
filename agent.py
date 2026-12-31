@@ -2,6 +2,7 @@ import json
 import os
 import uuid
 from datetime import date
+from getpass import getpass
 from typing import TypedDict
 
 import psycopg
@@ -10,9 +11,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from app import MODELS, ask, client, history
-
-USER = "demo_user"  # real login comes later
+from app import MODELS, ask, client, history, session
+from auth import login
 
 # action tables
 with psycopg.connect(os.environ["DB_URL"]) as db:
@@ -79,7 +79,7 @@ def leave(state):
     with psycopg.connect(os.environ["DB_URL"]) as db:
         row = db.execute(
             "INSERT INTO leave_requests (employee, day) VALUES (%s, %s) "
-            "ON CONFLICT DO NOTHING RETURNING id", (USER, day)).fetchone()
+            "ON CONFLICT DO NOTHING RETURNING id", (session["user"], day)).fetchone()
     reply = f"Leave request #{row[0]} saved." if row else "You already have leave on that day."
     return remember(state["question"], reply)
 
@@ -91,7 +91,7 @@ def ticket(state):
     with psycopg.connect(os.environ["DB_URL"]) as db:
         row = db.execute(
             "INSERT INTO tickets (employee, issue) VALUES (%s, %s) RETURNING id",
-            (USER, state["issue"])).fetchone()
+            (session["user"], state["issue"])).fetchone()
     return remember(state["question"], f"IT ticket #{row[0]} created.")
 
 
@@ -119,6 +119,12 @@ def run(question):
 
 # execute agent
 if __name__ == "__main__":
+    name = input("Username: ").strip().lower()
+    role = login(name, getpass("Password: "))
+    if not role:
+        raise SystemExit("Wrong username or password.")
+    session.update(user=name, role=role)
+    print(f"Logged in as {name} ({role})")
     while True:
         q = input("You: ")
         if q == "exit":

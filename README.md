@@ -3,7 +3,7 @@
 A workplace assistant that answers HR and IT questions from company documents.
 Built for a made-up company, Nova Corp. All data is fake.
 
-**Status: in progress.** RAG chat and agent actions work today. Login and roles are next.
+**Status: in progress.** RAG chat, agent actions and role-based access work today.
 
 ## About this project
 Employees waste time searching policy files, and a plain chatbot makes up answers.
@@ -14,15 +14,15 @@ This is a personal project, at prototype stage.
 - Grounding an AI model in real documents (RAG)
 - Controlling who can see what data
 - Handling model failures with backups
-- Next: MCP, login, safety and deployment
+- Next: MCP, safety and deployment
 
 ## Prototype vs production
 | Area | Prototype today | To scale in production |
 |---|---|---|
 | Documents | 3 small files, loaded by hand | Automatic updates when files change |
 | Database | Postgres in local Docker | Managed database with backups and indexes |
-| Access | Only public files are searched | Company login with roles |
-| Quality | 10-question test, run by hand | Automated evaluation on every change |
+| Access | Demo accounts with roles | Company single sign-on (OAuth) |
+| Quality | 14 tests, run by hand | Automated evaluation on every change |
 | Reliability | Backup models | Rate limits, retries and alerts |
 | Cost | Free tier | Caching and model routing |
 | Actions | Saved in a local table | Real HR and ticket systems |
@@ -41,6 +41,7 @@ flowchart LR
 ## Features
 - Applies leave and raises IT tickets (mock), after you confirm
 - Answers from company documents and names the source file
+- Login with roles: only HR and CEO can see salary bands
 - Restricted files are filtered out before the model sees them
 - Remembers the chat during a session
 - Switches to a backup model if one fails
@@ -62,6 +63,7 @@ docker run -d --name askdesk-db -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=askd
 sleep 10
 docker exec askdesk-db psql -U postgres -d askdesk -c "CREATE EXTENSION IF NOT EXISTS vector;"
 python ingest.py
+python auth.py   # create demo users
 python agent.py
 ```
 
@@ -69,10 +71,10 @@ python agent.py
 - [x] LLM API with backup models
 - [x] System prompt
 - [x] RAG with pgvector
-- [x] Evaluation test set (10/10, run: python eval.py)
+- [x] Evaluation test set (14/14, run: python eval.py)
 - [x] Agent actions with LangGraph
 - [ ] Tools through MCP
-- [ ] Login and role-based access
+- [x] Login and role-based access (demo accounts)
 - [ ] Guardrails and injection classifier
 - [ ] Caching and model routing
 - [ ] Tracing and monitoring

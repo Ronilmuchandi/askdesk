@@ -13,6 +13,7 @@ from langgraph.types import Command, interrupt
 
 from app import MODELS, ask, client, history, session
 from auth import login
+from guard import is_attack, redact
 
 # action tables
 with psycopg.connect(os.environ["DB_URL"]) as db:
@@ -109,12 +110,14 @@ agent = graph.compile(checkpointer=InMemorySaver())
 
 
 def run(question):
+    if is_attack(question):
+        return "I can't help with that request."
     config = {"configurable": {"thread_id": str(uuid.uuid4())}}
     result = agent.invoke({"question": question}, config)
     if "__interrupt__" in result:
         choice = input(f"AskDesk: {result['__interrupt__'][0].value} ").strip().lower()
         result = agent.invoke(Command(resume="yes" if choice in ("y", "yes") else "no"), config)
-    return result["reply"]
+    return redact(result["reply"])
 
 
 # execute agent

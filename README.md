@@ -14,7 +14,7 @@ This is a personal project, at prototype stage.
 - Grounding an AI model in real documents (RAG)
 - Controlling who can see what data
 - Handling model failures with backups
-- Next: MCP, safety and deployment
+- Next: MCP, caching, monitoring and deployment
 
 ## Prototype vs production
 | Area | Prototype today | To scale in production |
@@ -22,7 +22,7 @@ This is a personal project, at prototype stage.
 | Documents | 3 small files, loaded by hand | Automatic updates when files change |
 | Database | Postgres in local Docker | Managed database with backups and indexes |
 | Access | Demo accounts with roles | Company single sign-on (OAuth) |
-| Quality | 14 tests, run by hand | Automated evaluation on every change |
+| Quality | 18 tests, run by hand | Automated evaluation on every change |
 | Reliability | Backup models | Rate limits, retries and alerts |
 | Cost | Free tier | Caching and model routing |
 | Actions | Saved in a local table | Real HR and ticket systems |
@@ -38,16 +38,27 @@ flowchart LR
     D --> E[Answer with source]
 ```
 
+## Prompt injection guard
+Fine-tuned multilingual DistilBERT on the public deepset/prompt-injections dataset.
+Tested on 116 examples it did not train on:
+
+| Attack precision | Attack recall | Accuracy |
+|---|---|---|
+| 1.000 | 0.850 | 0.922 |
+
+It missed 9 of 60 attacks, so role filtering still protects the data.
+
 ## Features
 - Applies leave and raises IT tickets (mock), after you confirm
 - Answers from company documents and names the source file
 - Login with roles: only HR and CEO can see salary bands
+- Blocks trick prompts and hides emails, phone numbers and SSNs in answers
 - Restricted files are filtered out before the model sees them
 - Remembers the chat during a session
 - Switches to a backup model if one fails
 
 ## Tech
-Python, LangGraph, Gemini API, PostgreSQL with pgvector, Docker
+Python, PyTorch, Transformers, LangGraph, Gemini API, PostgreSQL with pgvector, Docker
 
 ## Run it
 Needs Python 3.11, Docker and a Gemini API key.
@@ -64,6 +75,7 @@ sleep 10
 docker exec askdesk-db psql -U postgres -d askdesk -c "CREATE EXTENSION IF NOT EXISTS vector;"
 python ingest.py
 python auth.py   # create demo users
+python train_guard.py   # trains the guard model
 python agent.py
 ```
 
@@ -71,11 +83,11 @@ python agent.py
 - [x] LLM API with backup models
 - [x] System prompt
 - [x] RAG with pgvector
-- [x] Evaluation test set (14/14, run: python eval.py)
+- [x] Evaluation test set (18/18, run: python eval.py)
 - [x] Agent actions with LangGraph
 - [ ] Tools through MCP
 - [x] Login and role-based access (demo accounts)
-- [ ] Guardrails and injection classifier
+- [x] Guardrails and injection classifier
 - [ ] Caching and model routing
 - [ ] Tracing and monitoring
 - [ ] API, web screen, CI/CD and cloud deployment

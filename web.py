@@ -1,4 +1,5 @@
 import threading
+import time
 import uuid
 from datetime import date
 
@@ -10,6 +11,7 @@ from app import history, session
 from auth import login
 from employees import fetch
 from guard import is_attack, redact
+from monitor import log, page as monitoring_page, trace
 from policies import EDITORS, add_rule, connect, remove_rule
 
 st.set_page_config(page_title="AskDesk", page_icon="💬")
@@ -41,6 +43,8 @@ def call_agent(payload, question, config):
     with get_lock():  # chat memory is shared in code, so one user at a time
         history[:] = state.history
         session.update(user=state.user, role=state.role)
+        trace.clear()
+        start = time.time()
         try:
             result = agent.invoke(payload, config)
             state.history = list(history)
@@ -55,13 +59,19 @@ def call_agent(payload, question, config):
         state.pending = {"prompt": prompt, "config": config, "question": question}
     else:
         state.pending = None
-        state.messages.append(("assistant", redact(result["reply"])))
+        reply = redact(result["reply"])
+        state.messages.append(("assistant", reply))
+        log(state.user, state.role, redact(question), reply,
+            result.get("action", "unknown"), time.time() - start)
 
 
 def send(question):
     state.messages.append(("user", question))
     if is_attack(question):
-        state.messages.append(("assistant", "I can't help with that request."))
+        reply = "I can't help with that request."
+        state.messages.append(("assistant", reply))
+        trace.clear()
+        log(state.user, state.role, redact(question), reply, "guard", 0)
     else:
         config = {"configurable": {"thread_id": str(uuid.uuid4())}}
         call_agent({"question": question}, question, config)
@@ -145,9 +155,11 @@ else:
     pages = {"Chat": chat_page, "People": people_page}
     if state.role in EDITORS:
         pages["Policies"] = policy_page
+        pages["Monitoring"] = monitoring_page
     with st.sidebar:
         st.title("AskDesk")
         st.caption(f"{state.user.title()} · {state.role}")
+        st.caption("Chats are logged for quality checks.")
         page = st.radio("Menu", list(pages), label_visibility="collapsed")
         if st.button("Sign out"):
             state.clear()

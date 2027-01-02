@@ -4,6 +4,8 @@ from google import genai
 from google.genai import errors
 import psycopg
 
+from monitor import trace
+
 # load key and rules
 load_dotenv()
 client = genai.Client(http_options={"timeout": 30000})
@@ -28,6 +30,7 @@ def search(question):
             "SELECT source, content FROM policies WHERE access = ANY(%s) AND removed_at IS NULL AND starts_on <= CURRENT_DATE ORDER BY embedding <=> %s::vector LIMIT 5",
             (ACCESS[session["role"]], vector),
         ).fetchall()
+    trace["sources"] = "; ".join(source for source, _ in rows)
     return "\n".join(f"[{source}] {content}" for source, content in rows)
 
 
@@ -44,10 +47,13 @@ def ask(question):
                 contents=history + [prompt],
                 config={"system_instruction": RULES},
             )
+            trace["model"] = model
+            trace["tokens"] = getattr(getattr(response, "usage_metadata", None), "total_token_count", None)
             history.append({"role": "user", "parts": [{"text": question}]})
             history.append({"role": "model", "parts": [{"text": response.text}]})
             return response.text
         except errors.APIError as e:
+            trace["failed"] = trace.get("failed", 0) + 1
             print(f"{model} failed ({e.code}), trying next one")
     return "All models are busy. Try again in a bit."
 

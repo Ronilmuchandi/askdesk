@@ -1,7 +1,7 @@
 import json
 import os
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from getpass import getpass
 from typing import TypedDict
 
@@ -28,6 +28,7 @@ class State(TypedDict, total=False):
     question: str
     action: str
     day: str
+    days: int
     issue: str
     person: str
     field: str
@@ -37,15 +38,15 @@ class State(TypedDict, total=False):
 # pick what to do
 def decide(state):
     prompt = f"""Today is {date.today():%A, %Y-%m-%d}.
-Return JSON with keys action, day, issue, person, field.
-action is "leave" only if the user asks to apply for or book a single day off,
+Return JSON with keys action, day, days, issue, person, field.
+action is "leave" only if the user asks to apply for or book time off, or gives a date after being asked for one,
 "ticket" only if the user reports an IT problem or asks for an IT ticket,
 "records" only if the user asks for the stored data of themselves, their team or a named person
 (salary, rating, leave left, reporting manager, joining date, band). Company-wide rules are "answer".
 person is "me", "team", or the person's first name. field is one of salary, rating, leave,
 manager, joining, band, all.
 otherwise "answer" (including questions about policy).
-day is YYYY-MM-DD for leave, or "" if no clear single day was given.
+day is the first day off as YYYY-MM-DD, or "" if no date was given. days is the number of days off (1 if not said).
 issue is a short description for a ticket.
 Recent chat: {[h["parts"][0]["text"] for h in history[-4:]]}
 User: {state["question"]}"""
@@ -58,7 +59,7 @@ User: {state["question"]}"""
             if data.get("action") in ("answer", "leave", "ticket", "records"):
                 return {"action": data["action"], "day": data.get("day") or "",
                         "issue": data.get("issue") or state["question"],
-                        "person": data.get("person") or "me", "field": data.get("field") or "all"}
+                        "days": data.get("days") or 1, "person": data.get("person") or "me", "field": data.get("field") or "all"}
         except (errors.APIError, json.JSONDecodeError) as e:
             print(f"{model} failed, trying next one")
     return {"action": "answer"}
@@ -79,17 +80,29 @@ def remember(question, reply):
 def leave(state):
     try:
         day = date.fromisoformat(state["day"])
+        count = int(state.get("days", 1))
     except ValueError:
         return remember(state["question"], "Which date do you want off?")
     if day < date.today():
         return remember(state["question"], "That date is in the past. Which date do you want?")
-    if interrupt(f"Apply leave for {day:%A, %b %d %Y}? (yes/no)") != "yes":
+    if not 1 <= count <= 10:
+        return remember(state["question"], "I can apply 1 to 10 days at a time.")
+
+    # working days only
+    days = []
+    while len(days) < count:
+        if day.weekday() < 5:
+            days.append(day)
+        day += timedelta(days=1)
+
+    names = ", ".join(f"{d:%a %b %d %Y}" for d in days)
+    if interrupt(f"Apply leave for {names}? (yes/no)") != "yes":
         return remember(state["question"], "Okay, cancelled.")
     with psycopg.connect(os.environ["DB_URL"]) as db:
-        row = db.execute(
+        saved = sum(bool(db.execute(
             "INSERT INTO leave_requests (employee, day) VALUES (%s, %s) "
-            "ON CONFLICT DO NOTHING RETURNING id", (session["user"], day)).fetchone()
-    reply = f"Leave request #{row[0]} saved." if row else "You already have leave on that day."
+            "ON CONFLICT DO NOTHING RETURNING id", (session["user"], d)).fetchone()) for d in days)
+    reply = f"Leave saved for {saved} day(s)." if saved else "You already have leave on those days."
     return remember(state["question"], reply)
 
 

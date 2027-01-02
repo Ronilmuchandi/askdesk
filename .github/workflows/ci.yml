@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # check access rules
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: devpass
+          POSTGRES_DB: askdesk
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 3s --health-retries 20
+    env:
+      DB_URL: postgresql://postgres:devpass@127.0.0.1:5432/askdesk
+      GEMINI_API_KEY: not-a-real-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest $(grep -E '^(psycopg|psycopg-binary|python-dotenv|google-genai)==' requirements.txt)
+      - run: pytest -q tests
+
+  # build the Docker image, and publish it from main
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ghcr.io/ronilmuchandi/askdesk:latest .
+      - if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push ghcr.io/ronilmuchandi/askdesk:latest

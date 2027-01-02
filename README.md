@@ -44,10 +44,10 @@ Tested on 116 examples it did not train on:
 
 | Model | Attack precision | Attack recall | Accuracy |
 |---|---|---|---|
-| Baseline (TF-IDF + logistic regression) | 0.978 | 0.750 | 0.862 |
-| Fine-tuned DistilBERT | 1.000 | 0.850 | 0.922 |
+| Baseline (TF-IDF + logistic regression) | 0.958 | 0.767 | 0.862 |
+| Fine-tuned DistilBERT | 1.000 | 0.967 | 0.983 |
 
-It missed 9 of 60 attacks, so role filtering still protects the data.
+It missed 2 of 60 attacks in this single run (results can vary), so role filtering still protects the data.
 
 ## Employee records (all fake)
 30 made-up employees in `data/employees.csv`. Load them with `python employees.py`.
@@ -91,6 +91,15 @@ python employees.py
 python train_guard.py   # trains the guard model
 streamlit run web.py   # or python agent.py for terminal
 ```
+
+## Run with Docker
+Train the guard first (`python train_guard.py`), then:
+
+    docker compose build
+    docker compose run --rm app python auth.py
+    docker compose run --rm app python employees.py
+    docker compose run --rm app python ingest.py
+    docker compose up
 
 ## Roadmap
 - [x] LLM API with backup models

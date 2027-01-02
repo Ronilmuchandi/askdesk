@@ -14,7 +14,7 @@ This is a personal project, at prototype stage.
 - Grounding an AI model in real documents (RAG)
 - Controlling who can see what data
 - Handling model failures with backups
-- Next: MCP, caching and deployment
+- Next: MCP and deployment
 
 ## Prototype vs production
 | Area | Prototype today | To scale in production |
@@ -110,7 +110,7 @@ Train the guard first (`python train_guard.py`), then:
 - [ ] Tools through MCP
 - [x] Login and role-based access (demo accounts)
 - [x] Guardrails and injection classifier
-- [ ] Caching and model routing
+- [x] Caching and model routing
 - [x] Tracing and monitoring
 - [x] Web screen (Streamlit)
 - [x] Docker image and CI/CD with GitHub Actions

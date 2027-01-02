@@ -57,11 +57,12 @@ def page():
     data = pd.DataFrame(rows, columns=COLUMNS)
 
     counts = data["status"].value_counts()
-    cards = st.columns(5)
+    cards = st.columns(6)
     cards[0].metric("Questions", len(data))
     cards[1].metric("No answer", int(counts.get("no answer", 0)))
     cards[2].metric("Blocked", int(counts.get("blocked", 0)))
     cards[3].metric("Errors", int(counts.get("error", 0)))
+    cards[5].metric("From cache", int((data["model"] == "cache").sum()))
     cards[4].metric("Typical time", f"{data['seconds'].median():.1f}s")
 
     st.caption("Questions by type")

@@ -32,13 +32,15 @@ class State(TypedDict, total=False):
     issue: str
     person: str
     field: str
+    followup: bool
     reply: str
 
 
 # pick what to do
 def decide(state):
     prompt = f"""Today is {date.today():%A, %Y-%m-%d}.
-Return JSON with keys action, day, days, issue, person, field.
+Return JSON with keys action, day, days, issue, person, field, followup.
+followup is false only if the question makes full sense without the recent chat, otherwise true.
 action is "leave" only if the user asks to apply for or book time off, or gives a date after being asked for one,
 "ticket" only if the user reports an IT problem or asks for an IT ticket,
 "records" only if the user asks for the stored data of themselves, their team or a named person
@@ -59,7 +61,8 @@ User: {state["question"]}"""
             if data.get("action") in ("answer", "leave", "ticket", "records"):
                 return {"action": data["action"], "day": data.get("day") or "",
                         "issue": data.get("issue") or state["question"],
-                        "days": data.get("days") or 1, "person": data.get("person") or "me", "field": data.get("field") or "all"}
+                        "days": data.get("days") or 1, "person": data.get("person") or "me", "field": data.get("field") or "all",
+                        "followup": data.get("followup") is not False}
         except (errors.APIError, json.JSONDecodeError) as e:
             print(f"{model} failed, trying next one")
     return {"action": "answer"}
@@ -67,7 +70,7 @@ User: {state["question"]}"""
 
 # answer from documents
 def answer(state):
-    return {"reply": ask(state["question"])}
+    return {"reply": ask(state["question"], state.get("followup", True))}
 
 
 def remember(question, reply):

@@ -5,6 +5,7 @@ from google.genai import errors
 import psycopg
 
 from monitor import trace
+from optimize import cache_key, get_cached, route, save_cached
 
 # load key and rules
 load_dotenv()
@@ -34,23 +35,34 @@ def search(question):
     return "\n".join(f"[{source}] {content}" for source, content in rows)
 
 
-def ask(question):
-    # include the last question so follow-ups make sense
-    previous = history[-2]["parts"][0]["text"] if history else ""
-    context = search(f"{previous} {question}")
+def ask(question, followup=True):
+    # only follow-ups need the earlier chat
+    previous = history[-2]["parts"][0]["text"] if followup and history else ""
+    context = search(f"{previous} {question}".strip())
     prompt = {"role": "user", "parts": [{"text": f"CONTEXT:\n{context}\n\nQUESTION: {question}"}]}
 
-    for model in MODELS:
+    # reuse a saved answer for a standalone question
+    key = None if followup else cache_key(RULES, context, question)
+    saved = get_cached(key) if key else None
+    if saved:
+        trace.update(model="cache", tokens=0)
+        history.append({"role": "user", "parts": [{"text": question}]})
+        history.append({"role": "model", "parts": [{"text": saved}]})
+        return saved
+
+    for model in route(question, MODELS):
         try:
             response = client.models.generate_content(
                 model=model,
-                contents=history + [prompt],
+                contents=history + [prompt] if followup else [prompt],
                 config={"system_instruction": RULES},
             )
             trace["model"] = model
             trace["tokens"] = getattr(getattr(response, "usage_metadata", None), "total_token_count", None)
             history.append({"role": "user", "parts": [{"text": question}]})
             history.append({"role": "model", "parts": [{"text": response.text}]})
+            if key and response.text:
+                save_cached(key, response.text)
             return response.text
         except errors.APIError as e:
             trace["failed"] = trace.get("failed", 0) + 1

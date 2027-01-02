@@ -65,7 +65,8 @@ def page():
     cards[4].metric("Typical time", f"{data['seconds'].median():.1f}s")
 
     st.caption("Questions by type")
-    st.bar_chart(data["action"].value_counts(), color="#3d5a80", height=220)
+    counts_by_type = data["action"].value_counts().rename_axis("type").reset_index(name="questions")
+    st.bar_chart(counts_by_type, x="type", y="questions", color="#3d5a80", horizontal=True, height=200)
 
     st.caption("Recent questions")
     status = st.selectbox("Show", ["all"] + sorted(data["status"].unique()))

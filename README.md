@@ -113,4 +113,5 @@ Train the guard first (`python train_guard.py`), then:
 - [ ] Caching and model routing
 - [ ] Tracing and monitoring
 - [x] Web screen (Streamlit)
-- [ ] API, CI/CD and cloud deployment
+- [x] Docker image and CI/CD with GitHub Actions
+- [ ] API and cloud deployment
